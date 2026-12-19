@@ -8,6 +8,8 @@ Write the acceptance ledger first. Execute reviewed checks. Reverify returned wo
 
 [Quick start](#quick-start) | [Gate contract](#the-gate-contract) | [Orchestration](#orchestration-and-parallel-work) | [Security](#security-boundary) | [Research](#research-basis)
 
+[![Sponsor Leon Lin on GitHub](.github/sponsor.svg)](https://github.com/sponsors/Leonxlnx)
+
 </div>
 
 ## Version status
