@@ -98,6 +98,7 @@ The checker validates a declared oracle. It cannot infer whether unrestricted En
 
 - **Observe the outcome directly.** Make the check read the artifact, service, or measurement named by the title.
 - **Emit a success-only marker.** Let the script perform all assertions, exit nonzero on any failure, and print the expected marker only after every assertion passes.
+- **Let failure output reach the checker.** Do not redirect a check's stdout or stderr to `/dev/null`, `NUL`, `$null`, or `Out-Null`. A wrapper such as `bash verify.sh >/dev/null 2>&1 && echo G4-OK` still fails honestly, but `gate-check` then reports `output=(no output)` and the operator must rerun the oracle by hand to learn why. Prefer an `EXPECT:` that matches the oracle's own success marker, such as `OK G4: staging repositories present`, over a bare token echoed after it. `2>&1` alone is harmless because the checker already combines both streams. When output must be captured, re-emit it on failure: `out=$(cmd 2>&1) || { printf '%s\n' "$out"; exit 1; }`.
 - **Test negative controls.** Before trusting an absence check, run the same logic against a known positive fixture and confirm that it fails. A missing file, wrong path, or malformed pattern can otherwise look like valid absence.
 - **Measure supplied numbers independently.** Do not make a number copied from the brief its own expectation. Make the script calculate the value from source data, apply the acceptance rule, and print a separate success marker.
 - **Review consequential manual gates by risk.** A contributor's single 17-gate course audit found that its only manual gate was also its most consequential. Use that observation as a prompt for stronger review, not as evidence of a general correlation between checkability and risk. Cite exact evidence and obtain a second review when the consequence warrants it.
@@ -112,7 +113,7 @@ node scripts/gate-lint.mjs GATES.md
 node scripts/gate-lint.mjs --strict --json .unlazy/<scope>/gates/leaf-1.1.1.md
 ```
 
-Warnings are deliberately advisory lexical signals: a whole command that looks like a fixed-output emitter, an expectation drawn from vocabulary that failure output also uses, a slash-wrapped path-shaped regular expression, a title that names an activity rather than an outcome, a number that nothing measures, or a mostly manual ledger. The linter does not shell-parse commands, and neither a command prefix nor EXPECT text appearing in argv proves that an oracle cannot fail.
+Warnings are deliberately advisory lexical signals: a whole command that looks like a fixed-output emitter, a redirection that discards output to a null device, an expectation drawn from vocabulary that failure output also uses, a slash-wrapped path-shaped regular expression, a title that names an activity rather than an outcome, a number that nothing measures, or a mostly manual ledger. The linter does not shell-parse commands, and neither a command prefix nor EXPECT text appearing in argv proves that an oracle cannot fail.
 
 Default warnings print details plus `LINT OK (<N> warning(s))` and exit `0`, so the self-gate below remains useful without making every advisory fatal. `--strict` prints `LINT FINDINGS`, exits `1`, and emits no `LINT OK` marker. Exit `2` is a usage or shared-parser failure. A lint finding is a prompt to sharpen the gate, not proof that the outcome is wrong.
 

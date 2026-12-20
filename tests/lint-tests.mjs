@@ -145,6 +145,64 @@ test("lint: EXPECT passed as an argument is not guaranteed output", () => {
   assert.doesNotMatch(lint(argument).out, /guarantees its own pass|expect-echoes-check/);
 });
 
+test("lint: a CHECK that discards its output to a null device is warned", () => {
+  const blind = write("blind.md", `# Gates: blind
+
+- [ ] G1: staging repositories are deployed
+  CHECK: bash tests/gate-deploy-repos.sh >/dev/null 2>&1 && echo G1-OK
+  EXPECT: G1-OK
+  EVIDENCE: pending
+
+- [ ] G2: verifier stderr is discarded
+  CHECK: node scripts/verify.mjs 2> /dev/null
+  EXPECT: verification passed
+  EVIDENCE: pending
+
+- [ ] G3: both streams discarded at once
+  CHECK: node scripts/verify.mjs &>/dev/null && echo G3-OK
+  EXPECT: G3-OK
+  EVIDENCE: pending
+
+- [ ] G4: cmd.exe null device
+  CHECK: node scripts\\verify.mjs >NUL 2>&1 && echo G4-OK
+  EXPECT: G4-OK
+  EVIDENCE: pending
+
+- [ ] G5: PowerShell null sinks
+  CHECK: node scripts/verify.mjs | Out-Null; node scripts/other.mjs 2>$null
+  EXPECT: other verification passed
+  EVIDENCE: pending
+`);
+  const { out, code } = lint(blind);
+  assert.equal(code, 0, out);
+  for (const id of ["G1", "G2", "G3", "G4", "G5"]) {
+    assert.match(out, new RegExp("^  WARN  " + id + ": CHECK discards output.*\\[discarded-output\\]$", "m"), out);
+  }
+  assert.equal((out.match(/\[discarded-output\]/g) || []).length, 5, out);
+  assert.equal(lint("--strict", blind).code, 1);
+});
+
+test("lint: merged or captured output that still reaches gate-check is not warned", () => {
+  const visible = write("visible.md", `# Gates: visible
+
+- [ ] G1: streams merged, nothing discarded
+  CHECK: node scripts/verify.mjs 2>&1
+  EXPECT: verification passed
+  EVIDENCE: pending
+
+- [ ] G2: captured output is re-emitted on failure
+  CHECK: out=$(node scripts/verify.mjs 2>&1) || { printf '%s\\n' "$out"; exit 1; }; printf '%s\\n' "$out"
+  EXPECT: verification passed
+  EVIDENCE: pending
+
+- [ ] G3: a path that only resembles a null device
+  CHECK: node scripts/verify.mjs > /dev/nullable.log && node scripts/read.mjs null.txt >nul.txt
+  EXPECT: verification passed
+  EVIDENCE: pending
+`);
+  assert.doesNotMatch(lint(visible).out, /discarded-output|discards output/);
+});
+
 test("lint: an expectation shared with failure output is warned", () => {
   assert.match(lint(WEAK).out, /G1:.*also appears in failure output/);
 });
