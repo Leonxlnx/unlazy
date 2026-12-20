@@ -26,8 +26,9 @@ import { parseGates, readStableRegularFile } from "./lib/gates.mjs";
 const HELP = `usage: gate-lint.mjs [--strict] [--json] <ledger.md ...>
 
 Audit gate quality, not gate completion. Report lexical signs of fixed-output
-oracles, weak expectations, manual measurements, and titles that name an
-activity instead of an outcome. Never executes a CHECK.
+oracles, output discarded to a null device, weak expectations, manual
+measurements, and titles that name an activity instead of an outcome. Never
+executes a CHECK.
 
 exit codes: 0 no strict failures, 1 strict findings, 2 usage or parse error.`;
 
@@ -110,6 +111,12 @@ if (!files.length) {
 // with `echo` can still chain a real verifier, and argv containing EXPECT says
 // nothing about what the called program prints or whether it exits zero.
 const FIXED_OUTPUT_COMMAND = /^\s*(?:(?:echo|printf)(?:\s+[^&|;]*)?|true|:|exit\s+0)\s*$/i;
+// A redirection into a null sink destroys the diagnostics a failing oracle
+// prints, so gate-check can only report `output=(no output)`. `2>&1` alone is
+// not flagged: gate-check already combines both streams, so merging them
+// discards nothing. Covers POSIX `/dev/null`, cmd.exe `NUL`, and PowerShell
+// `$null` and `Out-Null`. Lexical only, like every rule here.
+const DISCARDED_OUTPUT = /(?:[0-9&]?>>?&?\s*(?:\/dev\/null|nul|\$null)(?![\w.\/\\-])|\|\s*Out-Null\b)/i;
 // Tokens that appear in failure output as readily as in success output.
 const WEAK_EXPECT = new Set([
   "ok", "okay", "done", "pass", "passed", "success", "successful", "succeeded",
@@ -168,6 +175,12 @@ for (const file of files) {
     if (check && FIXED_OUTPUT_COMMAND.test(check)) {
       add(file, "warn", id, "tautological-check",
         'CHECK looks like a fixed-output command: "' + check + '"; use an oracle that observes the named outcome');
+    }
+
+    const discarded = check && check.match(DISCARDED_OUTPUT);
+    if (discarded) {
+      add(file, "warn", id, "discarded-output",
+        'CHECK discards output with "' + discarded[0].trim() + '", so a failing oracle reports no diagnostics; let failure output reach gate-check');
     }
 
     if (expect && WEAK_EXPECT.has(expect.trim().toLowerCase())) {

@@ -7,6 +7,7 @@ This section describes the current source tree. It does not claim that `2.1.0` h
 ### Gate authoring
 
 - Add `scripts/gate-lint.mjs`, a non-executing advisory audit of ledger quality. Warn on whole fixed-output commands, weak success vocabulary, shared-parser path ambiguity, activity titles, unmeasured manual numbers, and mostly manual ledgers without pretending to shell-parse chains or argv. Default warnings retain a `LINT OK` marker and exit `0`; `--strict` makes them fail. Reject unknown short and long options, bound ledger reads, refuse linked or special-file inputs, escape terminal, line-separator, and bidirectional controls, and cap fields plus reported finding count so escaping cannot amplify output without bound.
+- Warn when a `CHECK:` redirects output to `/dev/null`, `NUL`, `$null`, or `Out-Null`. Such an oracle still fails honestly, but its own failure diagnostics never reach `gate-check`, which can only report `output=(no output)`. A bare `2>&1` is not warned because the checker already combines both streams. Document the matching authoring rule in `references/gates.md`.
 - Let lint reports drain pipe-backed stdout before the final exit so large JSON remains complete on every supported Node version.
 
 ### Correctness and fail-closed behavior
